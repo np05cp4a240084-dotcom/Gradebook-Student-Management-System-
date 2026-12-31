@@ -1,0 +1,51 @@
+@* Only appears while the workspace is completely empty. *@
+@inject SampleDataService Samples
+@inject Toaster Toaster
+
+@if (_empty)
+{
+    <section class="card sample">
+        <div>
+            <h2>Your workspace is empty</h2>
+            <p>Load fictional programmes, subjects and @SampleDataService.StudentCount students to try the app.</p>
+            @if (_error is not null)
+            {
+                <div class="alert danger" role="alert">@_error</div>
+            }
+        </div>
+        <button type="button" class="btn primary" disabled="@_busy" @onclick="Load">
+            <Icon Name="database" /> @(_busy ? "Loading..." : "Load sample data")
+        </button>
+    </section>
+}
+
+@code {
+    private bool _empty;
+    private bool _busy;
+    private string? _error;
+
+    [Parameter] public EventCallback OnLoaded { get; set; }
+
+    protected override async Task OnInitializedAsync() => _empty = await Samples.IsWorkspaceEmptyAsync();
+
+    private async Task Load()
+    {
+        _busy = true;
+        try
+        {
+            await Task.Yield();
+            await Samples.LoadAsync();
+            _empty = false;
+            Toaster.Success("Sample data loaded.");
+            await OnLoaded.InvokeAsync();
+        }
+        catch (UserException e)
+        {
+            _error = e.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

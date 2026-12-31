@@ -1,0 +1,83 @@
+@* The components table, used by the subject page and the Assessments page. *@
+@inject SubjectService Subjects
+@inject Toaster Toaster
+
+<div class="table-scroll">
+    <table>
+        <thead>
+        <tr>
+            @if (ShowSubject)
+            {
+                <th>Subject</th>
+            }
+            <th>Component</th><th>Type</th><th>Maximum marks</th><th>Weighting</th><th>Actions</th>
+        </tr>
+        </thead>
+        <tbody>
+        @foreach (var c in Rows)
+        {
+            <tr @key="c">
+                @if (ShowSubject)
+                {
+                    <td title="@c.SubjectName"><a href="subjects/@c.SubjectId">@c.SubjectCode</a></td>
+                }
+                <td><strong>@c.Name</strong></td>
+                <td>@SubjectService.TypeName(c.Type)</td>
+                <td>@SubjectService.Number(c.MaxMarks)</td>
+                <td>@SubjectService.Number(c.Weighting)%</td>
+                <td>
+                    <div class="actions">
+                        <button type="button" class="btn small" aria-label="Edit @c.Name" @onclick="() => _edit = c">Edit</button>
+                        <button type="button" class="btn small danger-text" aria-label="Delete @c.Name" @onclick="() => _delete = c">Delete</button>
+                    </div>
+                </td>
+            </tr>
+        }
+        @if (Rows.Count == 0)
+        {
+            <EmptyRow Columns="@(ShowSubject ? 6 : 5)" Message="No assessment components yet." />
+        }
+        </tbody>
+    </table>
+</div>
+
+@if (Adding || _edit is not null)
+{
+    <ComponentForm Row="_edit" FixedSubjectId="SubjectId" OnSaved="Saved" OnClose="Close" />
+}
+@if (_delete is { } target)
+{
+    <ConfirmDialog Title="Delete assessment component"
+                   Message="@($"Delete {target.Name} from {target.SubjectCode}? This cannot be undone.")"
+                   Action="() => Delete(target)" OnClose="() => _delete = null" />
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<ComponentRow> Rows { get; set; } = [];
+    [Parameter] public bool ShowSubject { get; set; }
+    [Parameter] public int? SubjectId { get; set; }
+    [Parameter] public bool Adding { get; set; }
+    [Parameter] public EventCallback<bool> AddingChanged { get; set; }
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private ComponentRow? _edit, _delete;
+
+    private async Task Close()
+    {
+        _edit = null;
+        await AddingChanged.InvokeAsync(false);
+    }
+
+    private async Task Saved()
+    {
+        await Close();
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task Delete(ComponentRow component)
+    {
+        await Subjects.DeleteComponentAsync(component.Id);
+        Toaster.Success("Assessment component deleted.");
+        await OnChanged.InvokeAsync();
+    }
+}

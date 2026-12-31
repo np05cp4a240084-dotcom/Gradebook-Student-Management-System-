@@ -1,0 +1,10 @@
+@* Grey, then red, amber and green. *@
+<div class="strength level-@Level" role="meter" aria-label="Password strength" aria-valuemin="0" aria-valuemax="3"
+     aria-valuenow="@Level" aria-valuetext="@Names[Level]"><span></span></div>
+
+@code {
+    private static readonly string[] Names = ["empty", "too weak", "good", "strong"];
+
+    [Parameter] public string? Value { get; set; }
+    private int Level => CredentialRules.Strength(Value);
+}

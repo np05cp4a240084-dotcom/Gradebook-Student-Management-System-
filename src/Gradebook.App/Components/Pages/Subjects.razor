@@ -1,0 +1,122 @@
+@page "/subjects"
+@inject SubjectService SubjectData
+@inject ProgrammeService ProgrammeData
+@inject Toaster Toaster
+
+<PageHeading Title="Subjects" Description="Create subjects and define how they are assessed." />
+
+<DirectoryCard Title="Subjects directory" Description="Manage and review subjects in your workspace."
+               AddText="Add subject" OnAdd="() => _formId = 0">
+    <div class="filters">
+        <SearchBox Placeholder="Search subjects by name or code" Value="@_search"
+                   ValueChanged="v => { _search = v; return Refilter(); }" />
+        <select aria-label="Programme" @bind="_programmeId" @bind:after="Refilter">
+            <option value="">All programmes</option>
+            @foreach (var p in _tree)
+            {
+                <option value="@p.Id">@p.Name</option>
+            }
+        </select>
+        <select aria-label="Semester" @bind="_semester" @bind:after="Refilter">
+            <option value="">All semesters</option>
+            @foreach (var number in _tree.SelectMany(p => p.Semesters).Select(s => s.Number).Distinct().Order())
+            {
+                <option value="@number">Semester @number</option>
+            }
+        </select>
+        <button type="button" class="btn" @onclick="Clear">Clear filters</button>
+    </div>
+
+    <div class="table-scroll">
+        <table>
+            <thead>
+            <tr><th>Subject code</th><th>Subject</th><th>Programme</th><th>Semester</th><th>Credits</th><th>Weighting</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+            @foreach (var s in _page.Items)
+            {
+                <tr @key="s.Id">
+                    <td>@s.Code</td>
+                    <td><strong>@s.Name</strong></td>
+                    <td>@s.ProgrammeCode</td>
+                    <td>@s.SemesterNumber</td>
+                    <td>@s.Credits</td>
+                    <td><WeightingBar Total="s.TotalWeighting" /></td>
+                    <td>
+                        <div class="actions">
+                            <a class="btn small" href="subjects/@s.Id" aria-label="View @s.Code">View</a>
+                            <button type="button" class="btn small" aria-label="Edit @s.Code" @onclick="() => _formId = s.Id">Edit</button>
+                            <button type="button" class="btn small danger-text" aria-label="Delete @s.Code" @onclick="() => _delete = s">Delete</button>
+                        </div>
+                    </td>
+                </tr>
+            }
+            @if (_page.Total == 0)
+            {
+                <EmptyRow Columns="7" Message="No subjects found. Add one, or change the filters." />
+            }
+            </tbody>
+        </table>
+    </div>
+
+    <Pager Total="_page.Total" Page="_page.Page" PageSize="_pageSize"
+           PageChanged="p => { _pageNumber = p; return Load(); }"
+           PageSizeChanged="n => { _pageSize = n; return Refilter(); }" />
+</DirectoryCard>
+
+@if (_formId is { } id)
+{
+    <SubjectForm SubjectId="id" OnSaved="Saved" OnClose="() => _formId = null" />
+}
+@if (_delete is { } target)
+{
+    <ConfirmDialog Title="Delete subject"
+                   Message="@($"Delete {target.Code} {target.Name}? Its {target.Components} assessment component(s) will be deleted too. This cannot be undone.")"
+                   Action="() => Delete(target)" OnClose="() => _delete = null" />
+}
+
+@code {
+    private Paged<SubjectRow> _page = new([], 0, 1, 10);
+    private List<Programme> _tree = [];
+    private string? _search;
+    private int? _programmeId, _semester, _formId;
+    private int _pageNumber = 1, _pageSize = 10;
+    private SubjectRow? _delete;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _tree = await ProgrammeData.GetTreeAsync();
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        _page = await SubjectData.ListAsync(_search, _programmeId, _semester, _pageNumber, _pageSize);
+        _pageNumber = _page.Page;
+    }
+
+    private Task Refilter()
+    {
+        _pageNumber = 1;
+        return Load();
+    }
+
+    private Task Clear()
+    {
+        (_search, _programmeId, _semester) = (null, null, null);
+        return Refilter();
+    }
+
+    private async Task Saved()
+    {
+        _formId = null;
+        await Load();
+    }
+
+    private async Task Delete(SubjectRow subject)
+    {
+        await SubjectData.DeleteAsync(subject.Id);
+        Toaster.Success("Subject deleted.");
+        await Load();
+    }
+}

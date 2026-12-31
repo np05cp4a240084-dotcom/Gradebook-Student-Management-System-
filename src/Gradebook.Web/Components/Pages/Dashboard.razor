@@ -1,0 +1,110 @@
+@page "/"
+@inject AppSession Session
+@inject DashboardService DashboardData
+@inject ProgrammeService Programmes
+@inject SubjectService Subjects
+
+<section class="banner">
+    <div>
+        <span class="pill"><Icon Name="calendar" Size="14" /> ACADEMIC YEAR @AcademicYear.For(Today).Replace("/", " / ")</span>
+        <h1>Welcome back, @(Session.FirstName).</h1>
+        <p>Here's what's happening with your students and their academic performance.</p>
+        <span class="banner-date"><Icon Name="calendar" Size="16" /> @Today.ToString("dddd, MMMM d", System.Globalization.CultureInfo.GetCultureInfo("en-US"))</span>
+    </div>
+    <BannerArt />
+</section>
+
+<SampleDataButton OnLoaded="LoadAll" />
+
+<div class="section-heading">
+    <div>
+        <h2>Academic overview</h2>
+        <p>A snapshot of enrolment and academic outcomes.</p>
+    </div>
+    <div class="filters compact">
+        <select aria-label="Programme" @bind="_programmeId" @bind:after="LoadCounts">
+            <option value="">All programmes</option>
+            @foreach (var p in _tree)
+            {
+                <option value="@p.Id">@p.Name</option>
+            }
+        </select>
+        <select aria-label="Semester" @bind="_semester" @bind:after="LoadCounts">
+            <option value="">All semesters</option>
+            @foreach (var number in _tree.SelectMany(p => p.Semesters).Select(s => s.Number).Distinct().Order())
+            {
+                <option value="@number">Semester @number</option>
+            }
+        </select>
+        <select aria-label="Subject" @bind="_subjectId" @bind:after="LoadCounts">
+            <option value="">All subjects</option>
+            @foreach (var s in _subjects)
+            {
+                <option value="@s.Id">@s.Code - @s.Name</option>
+            }
+        </select>
+    </div>
+</div>
+
+<div class="stats">
+    <StatCard Colour="blue" Icon="users" Label="Total students" Value="@_counts.Students.ToString()" Note="Active student enrolments" />
+    <StatCard Colour="purple" Icon="book-open" Label="Total subjects" Value="@_counts.Subjects.ToString()" Note="Active subjects" />
+    <StatCard Colour="green" Icon="chart-column" Label="Class average" Value="–" Note="No marks yet" />
+    <StatCard Colour="teal" Icon="circle-check" Label="Pass rate" Value="–" Note="No marks yet" />
+    <StatCard Colour="pink" Icon="circle-x" Label="Fail rate" Value="–" Note="No marks yet" />
+    <StatCard Colour="amber" Icon="life-buoy" Label="Academic support" Value="–" Note="No marks yet" />
+</div>
+
+@* Marks arrive in the next milestone, so these cards show no numbers or shapes that look like results. *@
+<div class="chart-row wide-left">
+    <ChartCard Title="Grade distribution">
+        <div class="chart-empty bars">
+            <ChartMessage />
+            <div class="axis">
+                @foreach (var grade in new[] { "A+", "A", "B+", "B", "C+", "C", "D", "F" })
+                {
+                    <span>@grade</span>
+                }
+            </div>
+        </div>
+    </ChartCard>
+    <ChartCard Title="Pass / fail overview">
+        <div class="chart-empty ring"><div class="ring-track"></div><ChartMessage /></div>
+    </ChartCard>
+</div>
+<div class="chart-row">
+    <ChartCard Title="Subject performance">
+        <div class="chart-empty">
+            <div class="progress"></div><div class="progress"></div><div class="progress"></div>
+            <ChartMessage />
+        </div>
+    </ChartCard>
+    <ChartCard Title="Performance trends">
+        <Action>
+            <select aria-label="Trend"><option>Class trend</option></select>
+        </Action>
+        <ChildContent>
+            <div class="chart-empty grid-lines"><ChartMessage /></div>
+        </ChildContent>
+    </ChartCard>
+</div>
+
+@code {
+    private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
+
+    private DashboardCounts _counts = new(0, 0);
+    private List<Programme> _tree = [];
+    private List<SubjectRow> _subjects = [];
+    private int? _programmeId, _semester, _subjectId;
+
+    protected override Task OnInitializedAsync() => LoadAll();
+
+    private async Task LoadAll()
+    {
+        _tree = await Programmes.GetTreeAsync();
+        _subjects = await Subjects.AllAsync();
+        await LoadCounts();
+    }
+
+    private async Task LoadCounts() => _counts = await DashboardData.GetCountsAsync(_programmeId, _semester, _subjectId);
+}

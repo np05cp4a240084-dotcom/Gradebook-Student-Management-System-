@@ -1,0 +1,8 @@
+<tr>
+    <td colspan="@Columns" class="empty">@Message</td>
+</tr>
+
+@code {
+    [Parameter] public int Columns { get; set; }
+    [Parameter, EditorRequired] public string Message { get; set; } = "";
+}

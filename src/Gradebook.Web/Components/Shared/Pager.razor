@@ -1,0 +1,39 @@
+<footer class="pager">
+    <span>Showing @First-@Last of @Total</span>
+    <div class="pager-controls">
+        <select aria-label="Rows per page" value="@PageSize" @onchange="ChangeSize">
+            <option value="10">10 per page</option>
+            <option value="25">25 per page</option>
+            <option value="50">50 per page</option>
+        </select>
+        <button type="button" class="btn page" aria-label="Previous page" disabled="@(Page <= 1)"
+                @onclick="() => PageChanged.InvokeAsync(Page - 1)">
+            <Icon Name="chevron-left" Size="16" />
+        </button>
+        @for (var i = Math.Max(1, Math.Min(Page - 2, PageCount - 4)); i <= Math.Min(PageCount, Math.Max(Page + 2, 5)); i++)
+        {
+            var number = i;
+            <button type="button" class="btn page @(number == Page ? "primary" : "")"
+                    aria-current="@(number == Page ? "page" : null)"
+                    @onclick="() => PageChanged.InvokeAsync(number)">@number</button>
+        }
+        <button type="button" class="btn page" aria-label="Next page" disabled="@(Page >= PageCount)"
+                @onclick="() => PageChanged.InvokeAsync(Page + 1)">
+            <Icon Name="chevron-right" Size="16" />
+        </button>
+    </div>
+</footer>
+
+@code {
+    [Parameter] public int Total { get; set; }
+    [Parameter] public int Page { get; set; } = 1;
+    [Parameter] public int PageSize { get; set; } = 10;
+    [Parameter] public EventCallback<int> PageChanged { get; set; }
+    [Parameter] public EventCallback<int> PageSizeChanged { get; set; }
+
+    private int PageCount => Math.Max(1, (int)Math.Ceiling(Total / (double)PageSize));
+    private int First => Total == 0 ? 0 : (Page - 1) * PageSize + 1;
+    private int Last => Math.Min(Page * PageSize, Total);
+
+    private Task ChangeSize(ChangeEventArgs e) => PageSizeChanged.InvokeAsync(int.Parse(e.Value!.ToString()!));
+}

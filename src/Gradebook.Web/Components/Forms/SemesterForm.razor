@@ -1,0 +1,43 @@
+@inherits FormBase
+@inject ProgrammeService Programmes
+
+<Modal Title="@(Row is null ? "Add semester" : "Edit semester")" OnClose="OnClose">
+    <form class="form-grid" @onsubmit="Save" @onsubmit:preventDefault novalidate>
+        <Field Label="Programme" Id="m-programme" Error="@Error("ProgrammeId")" Wide="true">
+            <select id="m-programme" @bind="_programmeId" disabled="@(Row is not null)">
+                <option value="0">Choose...</option>
+                @foreach (var p in Tree)
+                {
+                    <option value="@p.Id">@p.Code - @p.Name</option>
+                }
+            </select>
+        </Field>
+        <Field Label="Semester number" Id="m-number" Error="@Error("Number")">
+            <input id="m-number" type="number" min="1" max="20" @bind="_number" />
+        </Field>
+        <Field Label="Academic year" Id="m-year" Error="@Error("AcademicYear")" Hint="For example 2026/2027.">
+            <input id="m-year" @bind="_year" />
+        </Field>
+        <FormFooter Failure="Failure" Busy="Busy" OnClose="OnClose" />
+    </form>
+</Modal>
+
+@code {
+    [Parameter] public SemesterRow? Row { get; set; }
+    [Parameter] public List<Programme> Tree { get; set; } = [];
+
+    private int _programmeId;
+    private int _number = 1;
+    private string? _year;
+
+    protected override void OnInitialized()
+    {
+        _year = AcademicYear.For(DateOnly.FromDateTime(DateTime.Today));
+        if (Row is null) return;
+        (_programmeId, _number, _year) = (Row.ProgrammeId, Row.Number, Row.AcademicYear);
+    }
+
+    private Task Save() => SubmitAsync(
+        async () => await Programmes.SaveSemesterAsync(new(Row?.Id ?? 0, _programmeId, _number, _year)),
+        "Semester saved.");
+}

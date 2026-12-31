@@ -1,0 +1,49 @@
+@* Shows an error. For a blocked account it counts the seconds down. *@
+@implements IDisposable
+
+@if (Error is AccountBlockedException)
+{
+    <div class="alert danger" role="alert">
+        @(_left > 0 ? $"Too many wrong tries. Try again in {_left} seconds." : "You can try again now.")
+    </div>
+}
+else if (Error is not null && Error.Errors.Count == 0)
+{
+    <div class="alert danger" role="alert">@Error.Message</div>
+}
+
+@code {
+    [Parameter] public UserException? Error { get; set; }
+
+    private UserException? _seen;
+    private int _left;
+    private CancellationTokenSource? _timer;
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(Error, _seen)) return;
+        _seen = Error;
+        _timer?.Cancel();
+        if (Error is AccountBlockedException blocked)
+        {
+            _left = blocked.Seconds;
+            _ = CountDownAsync((_timer = new()).Token);
+        }
+    }
+
+    private async Task CountDownAsync(CancellationToken stop)
+    {
+        using var second = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        try
+        {
+            while (_left > 0 && await second.WaitForNextTickAsync(stop))
+            {
+                _left--;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    public void Dispose() => _timer?.Cancel();
+}

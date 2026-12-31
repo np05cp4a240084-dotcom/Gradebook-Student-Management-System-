@@ -1,0 +1,16 @@
+@if (Failure is not null)
+{
+    <div class="alert danger span-2" role="alert">
+        @(Failure.Errors.Count == 0 ? Failure.Message : "Please correct the marked fields.")
+    </div>
+}
+<footer class="span-2">
+    <button type="button" class="btn" @onclick="OnClose">Cancel</button>
+    <button type="submit" class="btn primary" disabled="@Busy">@(Busy ? "Saving..." : "Save")</button>
+</footer>
+
+@code {
+    [Parameter] public UserException? Failure { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+}

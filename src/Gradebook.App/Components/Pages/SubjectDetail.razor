@@ -1,0 +1,79 @@
+@page "/subjects/{Id:int}"
+@inject SubjectService Subjects
+@inject NavigationManager Navigation
+@inject Toaster Toaster
+
+<a class="back-link" href="subjects"><Icon Name="arrow-left" Size="16" /> Back to subjects</a>
+
+@if (_subject is null)
+{
+    <section class="card message-card">
+        <p>@(_loaded ? "This subject does not exist." : "Loading...")</p>
+    </section>
+}
+else
+{
+    var s = _subject;
+    <section class="card profile-header">
+        <div class="grow">
+            <h1>@s.Code · @s.Name</h1>
+            <p>@s.Semester!.Programme!.Name · Semester @s.Semester.Number · @s.Credits credits</p>
+            @if (s.Description != "")
+            {
+                <p>@s.Description</p>
+            }
+            <WeightingBar Total="s.Components.Sum(c => c.Weighting)" />
+        </div>
+        <div class="actions">
+            <button type="button" class="btn" @onclick="() => _editing = true">Edit</button>
+            <button type="button" class="btn danger-text" @onclick="() => _deleting = true">Delete</button>
+        </div>
+    </section>
+
+    <DirectoryCard Title="Assessment components" Description="Maximum marks and weighting of each part of this subject."
+                   AddText="Add component" OnAdd="() => _adding = true">
+        <ComponentTable Rows="_rows" SubjectId="Id" @bind-Adding="_adding" OnChanged="Load" />
+    </DirectoryCard>
+
+    @if (_editing)
+    {
+        <SubjectForm SubjectId="Id" OnSaved="Saved" OnClose="() => _editing = false" />
+    }
+    @if (_deleting)
+    {
+        <ConfirmDialog Title="Delete subject"
+                       Message="@($"Delete {s.Code} {s.Name}? Its {s.Components.Count} assessment component(s) will be deleted too. This cannot be undone.")"
+                       Action="Delete" OnClose="() => _deleting = false" />
+    }
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private Subject? _subject;
+    private List<ComponentRow> _rows = [];
+    private bool _loaded, _adding, _editing, _deleting;
+
+    protected override Task OnParametersSetAsync() => Load();
+
+    private async Task Load()
+    {
+        _subject = await Subjects.GetAsync(Id);
+        _rows = _subject?.Components.Select(c => new ComponentRow(c.Id, c.SubjectId, _subject.Code, _subject.Name,
+            c.Name, c.Type, c.MaxMarks, c.Weighting)).ToList() ?? [];
+        _loaded = true;
+    }
+
+    private async Task Saved()
+    {
+        _editing = false;
+        await Load();
+    }
+
+    private async Task Delete()
+    {
+        await Subjects.DeleteAsync(Id);
+        Toaster.Success("Subject deleted.");
+        Navigation.NavigateTo("subjects");
+    }
+}

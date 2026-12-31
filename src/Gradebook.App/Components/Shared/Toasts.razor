@@ -1,0 +1,15 @@
+@implements IDisposable
+@inject Toaster Toaster
+
+<div class="toasts" role="status" aria-live="polite">
+    @foreach (var toast in Toaster.Items)
+    {
+        <div class="toast" @key="toast.Id"><Icon Name="circle-check" /> @toast.Message</div>
+    }
+</div>
+
+@code {
+    protected override void OnInitialized() => Toaster.Changed += Refresh;
+    private void Refresh() => InvokeAsync(StateHasChanged);
+    public void Dispose() => Toaster.Changed -= Refresh;
+}

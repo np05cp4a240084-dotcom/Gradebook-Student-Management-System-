@@ -1,0 +1,249 @@
+@page "/programmes"
+@inject ProgrammeService ProgrammeData
+@inject Toaster Toaster
+
+<PageHeading Title="Programmes &amp; Classes" Description="Organize programmes, semesters and class sections." />
+
+<div class="tabs" role="tablist">
+    @foreach (var tab in Tabs)
+    {
+        <button type="button" role="tab" aria-selected="@(_tab == tab ? "true" : "false")"
+                class="btn @(_tab == tab ? "primary" : "")" @onclick="() => Select(tab)">@tab</button>
+    }
+</div>
+
+<DirectoryCard Title="@($"{_tab} directory")" Description="@($"Manage and review {_tab.ToLower()} in your workspace.")"
+               AddText="@($"Add {Singular}")" OnAdd="Add">
+    <div class="filters">
+        <SearchBox Placeholder="@($"Search {_tab.ToLower()}")" Value="@_search"
+                   ValueChanged="v => { _search = v; return Refilter(); }" />
+        @if (_tab != "Programmes")
+        {
+            <select aria-label="Programme" @bind="_programmeId" @bind:after="Refilter">
+                <option value="">All programmes</option>
+                @foreach (var p in _tree)
+                {
+                    <option value="@p.Id">@p.Name</option>
+                }
+            </select>
+        }
+        <button type="button" class="btn" @onclick="Clear">Clear filters</button>
+    </div>
+
+    <div class="table-scroll">
+        <table>
+            @if (_tab == "Programmes")
+            {
+                <thead>
+                <tr><th>Programme ID</th><th>Programme</th><th>Description</th><th>Duration</th><th>Semesters</th><th>Enrolled</th><th>Actions</th></tr>
+                </thead>
+                <tbody>
+                @foreach (var p in _programmes.Items)
+                {
+                    <tr @key="p">
+                        <td>@p.Code</td>
+                        <td><strong>@p.Name</strong></td>
+                        <td>@p.Description</td>
+                        <td class="nowrap">@Years(p.DurationYears)</td>
+                        <td>@p.Semesters</td>
+                        <td>@p.Enrolled</td>
+                        <td>@Buttons(p.Code, () => View($"{p.Code} - {p.Name}", ProgrammeDetails(p)), () => _editProgramme = p,
+                            () => AskDelete("programme", p.Code, () => ProgrammeData.DeleteProgrammeAsync(p.Id)))</td>
+                    </tr>
+                }
+                @if (_programmes.Total == 0)
+                {
+                    <EmptyRow Columns="7" Message="No programmes found. Add one to get started." />
+                }
+                </tbody>
+            }
+            else if (_tab == "Semesters")
+            {
+                <thead>
+                <tr><th>Programme</th><th>Semester</th><th>Academic year</th><th>Classes</th><th>Subjects</th><th>Students</th><th>Actions</th></tr>
+                </thead>
+                <tbody>
+                @foreach (var s in _semesters.Items)
+                {
+                    <tr @key="s">
+                        <td title="@s.ProgrammeName">@s.ProgrammeCode</td>
+                        <td><strong>Semester @s.Number</strong></td>
+                        <td>@s.AcademicYear</td>
+                        <td>@s.Classes</td>
+                        <td>@s.Subjects</td>
+                        <td>@s.Students</td>
+                        <td>@Buttons($"{s.ProgrammeCode} semester {s.Number}",
+                            () => View($"{s.ProgrammeCode} semester {s.Number}", SemesterDetails(s)), () => _editSemester = s,
+                            () => AskDelete("semester", $"{s.ProgrammeCode} semester {s.Number}", () => ProgrammeData.DeleteSemesterAsync(s.Id)))</td>
+                    </tr>
+                }
+                @if (_semesters.Total == 0)
+                {
+                    <EmptyRow Columns="7" Message="No semesters found." />
+                }
+                </tbody>
+            }
+            else
+            {
+                <thead>
+                <tr><th>Class</th><th>Programme</th><th>Semester</th><th>Students</th><th>Actions</th></tr>
+                </thead>
+                <tbody>
+                @foreach (var c in _classes.Items)
+                {
+                    <tr @key="c">
+                        <td><strong>@c.Name</strong></td>
+                        <td title="@c.ProgrammeName">@c.ProgrammeCode</td>
+                        <td>@c.SemesterNumber</td>
+                        <td>@c.Students</td>
+                        <td>@Buttons(c.Name, () => View(c.Name, ClassDetails(c)), () => _editClass = c,
+                            () => AskDelete("class", $"{c.Name} ({c.ProgrammeCode} semester {c.SemesterNumber})", () => ProgrammeData.DeleteClassAsync(c.Id)))</td>
+                    </tr>
+                }
+                @if (_classes.Total == 0)
+                {
+                    <EmptyRow Columns="5" Message="No classes found. Add one to get started." />
+                }
+                </tbody>
+            }
+        </table>
+    </div>
+
+    <Pager Total="Total" Page="CurrentPage" PageSize="_pageSize"
+           PageChanged="p => { _pageNumber = p; return Load(); }"
+           PageSizeChanged="n => { _pageSize = n; return Refilter(); }" />
+</DirectoryCard>
+
+@if (_adding && _tab == "Programmes" || _editProgramme is not null)
+{
+    <ProgrammeForm Row="_editProgramme" OnSaved="Saved" OnClose="CloseForms" />
+}
+@if (_adding && _tab == "Semesters" || _editSemester is not null)
+{
+    <SemesterForm Row="_editSemester" Tree="_tree" OnSaved="Saved" OnClose="CloseForms" />
+}
+@if (_adding && _tab == "Classes" || _editClass is not null)
+{
+    <ClassForm Row="_editClass" Tree="_tree" OnSaved="Saved" OnClose="CloseForms" />
+}
+@if (_view is { } view)
+{
+    <DetailsDialog Title="@view.Title" Items="view.Items" OnClose="() => _view = null" />
+}
+@if (_delete is { } delete)
+{
+    <ConfirmDialog Title="@delete.Title" Message="@delete.Message" Action="delete.Action" OnClose="() => _delete = null" />
+}
+
+@code {
+    private static readonly string[] Tabs = ["Programmes", "Semesters", "Classes"];
+
+    private string _tab = "Programmes";
+    private string Singular => _tab switch { "Programmes" => "programme", "Semesters" => "semester", _ => "class" };
+
+    private List<Programme> _tree = [];
+    private Paged<ProgrammeRow> _programmes = new([], 0, 1, 10);
+    private Paged<SemesterRow> _semesters = new([], 0, 1, 10);
+    private Paged<ClassRow> _classes = new([], 0, 1, 10);
+    private string? _search;
+    private int? _programmeId;
+    private int _pageNumber = 1, _pageSize = 10;
+
+    private bool _adding;
+    private ProgrammeRow? _editProgramme;
+    private SemesterRow? _editSemester;
+    private ClassRow? _editClass;
+    private (string Title, IReadOnlyList<(string, string)> Items)? _view;
+    private (string Title, string Message, Func<Task> Action)? _delete;
+
+    private int Total => _tab switch { "Programmes" => _programmes.Total, "Semesters" => _semesters.Total, _ => _classes.Total };
+    private int CurrentPage => _tab switch { "Programmes" => _programmes.Page, "Semesters" => _semesters.Page, _ => _classes.Page };
+
+    protected override Task OnInitializedAsync() => Load();
+
+    private async Task Load()
+    {
+        _tree = await ProgrammeData.GetTreeAsync();
+        if (_tab == "Programmes") _programmes = await ProgrammeData.ListProgrammesAsync(_search, _pageNumber, _pageSize);
+        else if (_tab == "Semesters") _semesters = await ProgrammeData.ListSemestersAsync(_search, _programmeId, _pageNumber, _pageSize);
+        else _classes = await ProgrammeData.ListClassesAsync(_search, _programmeId, _pageNumber, _pageSize);
+        _pageNumber = CurrentPage;
+    }
+
+    private Task Select(string tab)
+    {
+        _tab = tab;
+        return Clear();
+    }
+
+    private Task Refilter()
+    {
+        _pageNumber = 1;
+        return Load();
+    }
+
+    private Task Clear()
+    {
+        (_search, _programmeId) = (null, null);
+        return Refilter();
+    }
+
+    private void Add() => _adding = true;
+
+    private void CloseForms()
+    {
+        _adding = false;
+        _editProgramme = null;
+        _editSemester = null;
+        _editClass = null;
+    }
+
+    private async Task Saved()
+    {
+        CloseForms();
+        await Load();
+    }
+
+    private void View(string title, IReadOnlyList<(string, string)> items) => _view = (title, items);
+
+    private void AskDelete(string kind, string name, Func<Task> delete) =>
+        _delete = ($"Delete {kind}", $"Delete {kind} {name}? This cannot be undone.", async () =>
+        {
+            await delete();
+            Toaster.Success($"Deleted {name}.");
+            await Load();
+        });
+
+    private static string Years(int years) => years == 1 ? "1 year" : $"{years} years";
+
+    private IReadOnlyList<(string, string)> ProgrammeDetails(ProgrammeRow p)
+    {
+        var classes = _tree.Single(x => x.Id == p.Id).Semesters
+            .SelectMany(s => s.Classes.Select(c => $"{c.Name} (semester {s.Number})"));
+        return
+        [
+            ("Programme ID", p.Code), ("Name", p.Name), ("Description", p.Description),
+            ("Duration", Years(p.DurationYears)), ("Semesters", p.Semesters.ToString()),
+            ("Active students", p.Enrolled.ToString()), ("Classes", string.Join(", ", classes))
+        ];
+    }
+
+    private IReadOnlyList<(string, string)> SemesterDetails(SemesterRow s) =>
+    [
+        ("Programme", $"{s.ProgrammeCode} - {s.ProgrammeName}"), ("Semester", s.Number.ToString()),
+        ("Academic year", s.AcademicYear), ("Classes", s.Classes.ToString()),
+        ("Subjects", s.Subjects.ToString()), ("Students", s.Students.ToString())
+    ];
+
+    private static IReadOnlyList<(string, string)> ClassDetails(ClassRow c) =>
+    [
+        ("Class", c.Name), ("Programme", $"{c.ProgrammeCode} - {c.ProgrammeName}"),
+        ("Semester", c.SemesterNumber.ToString()), ("Students", c.Students.ToString())
+    ];
+
+    private RenderFragment Buttons(string name, Action view, Action edit, Action delete) => @<div class="actions">
+        <button type="button" class="btn small" aria-label="View @name" @onclick="view">View</button>
+        <button type="button" class="btn small" aria-label="Edit @name" @onclick="edit">Edit</button>
+        <button type="button" class="btn small danger-text" aria-label="Delete @name" @onclick="delete">Delete</button>
+    </div>;
+}

@@ -1,0 +1,109 @@
+@page "/students/{Id:int}"
+@inject StudentService Students
+@inject NavigationManager Navigation
+@inject Toaster Toaster
+
+<a class="back-link" href="students"><Icon Name="arrow-left" Size="16" /> Back to students</a>
+
+@if (_student is null)
+{
+    <section class="card message-card">
+        <p>@(_loaded ? "This student does not exist." : "Loading...")</p>
+    </section>
+}
+else
+{
+    var s = _student;
+    <section class="card profile-header">
+        <Avatar Name="@s.FullName" Photo="s.Photo" ContentType="@s.PhotoContentType" Class="xlarge" />
+        <div class="grow">
+            <h1>@s.FullName</h1>
+            <p>@s.StudentNumber · @s.Semester!.Programme!.Name · Semester @s.Semester.Number</p>
+            <span class="badge @(s.IsActive ? "success" : "muted")">@(s.IsActive ? "Active" : "Inactive")</span>
+        </div>
+        <div class="actions">
+            <button type="button" class="btn" @onclick="() => _editing = true">Edit</button>
+            <button type="button" class="btn" @onclick="Toggle">@(s.IsActive ? "Deactivate" : "Activate")</button>
+            <button type="button" class="btn danger-text" @onclick="() => _deleting = true">Delete</button>
+        </div>
+    </section>
+
+    <div class="two-columns">
+        <section class="card padded">
+            <h2>Personal details</h2>
+            <dl class="details">
+                <dt>Gender</dt><dd>@s.Gender</dd>
+                <dt>Date of birth</dt><dd>@Date(s.DateOfBirth)</dd>
+                <dt>Email</dt><dd>@s.Email</dd>
+                <dt>Contact number</dt><dd>@Text(s.Phone)</dd>
+                <dt>Address</dt><dd>@Text(s.Address)</dd>
+                <dt>Guardian name</dt><dd>@Text(s.GuardianName)</dd>
+                <dt>Guardian phone</dt><dd>@Text(s.GuardianPhone)</dd>
+            </dl>
+        </section>
+        <section class="card padded">
+            <h2>Enrolment</h2>
+            <dl class="details">
+                <dt>Student ID</dt><dd>@s.StudentNumber</dd>
+                <dt>Programme</dt><dd>@s.Semester.Programme.Code - @s.Semester.Programme.Name</dd>
+                <dt>Semester</dt><dd>@s.Semester.Number</dd>
+                <dt>Academic year</dt><dd>@s.Semester.AcademicYear</dd>
+                <dt>Class</dt><dd>@Text(s.Class?.Name)</dd>
+                <dt>Enrolled on</dt><dd>@Date(s.EnrolledOn)</dd>
+            </dl>
+        </section>
+    </div>
+
+    @if (_editing)
+    {
+        <StudentForm StudentId="Id" OnSaved="Saved" OnClose="() => _editing = false" />
+    }
+    @if (_deleting)
+    {
+        <ConfirmDialog Title="Delete student"
+                       Message="@($"Permanently delete {s.FullName} ({s.StudentNumber})? This cannot be undone.")"
+                       Action="Delete" OnClose="() => _deleting = false" />
+    }
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private Student? _student;
+    private bool _loaded, _editing, _deleting;
+
+    protected override Task OnParametersSetAsync() => Load();
+
+    private async Task Load()
+    {
+        _student = await Students.GetAsync(Id);
+        _loaded = true;
+    }
+
+    private static string Date(DateOnly date) => date.ToString("d MMMM yyyy");
+    private static string Text(string? value) => string.IsNullOrWhiteSpace(value) ? "–" : value;
+
+    private async Task Saved()
+    {
+        _editing = false;
+        await Load();
+    }
+
+    private async Task Toggle()
+    {
+        try
+        {
+            await Students.SetActiveAsync(Id, !_student!.IsActive);
+            Toaster.Success("Status updated.");
+        }
+        catch (UserException) { }
+        await Load();
+    }
+
+    private async Task Delete()
+    {
+        await Students.DeleteAsync(Id);
+        Toaster.Success("Student deleted.");
+        Navigation.NavigateTo("students");
+    }
+}

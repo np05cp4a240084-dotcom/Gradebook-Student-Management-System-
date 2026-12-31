@@ -1,0 +1,22 @@
+@* The card used by every list page: header, filter row, table, footer. *@
+<section class="card">
+    <header class="card-header">
+        <div>
+            <h2>@Title</h2>
+            <p>@Description</p>
+        </div>
+        @if (OnAdd.HasDelegate)
+        {
+            <button type="button" class="btn primary" @onclick="OnAdd"><Icon Name="plus" /> @AddText</button>
+        }
+    </header>
+    @ChildContent
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public string Description { get; set; } = "";
+    [Parameter] public string AddText { get; set; } = "Add";
+    [Parameter] public EventCallback OnAdd { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

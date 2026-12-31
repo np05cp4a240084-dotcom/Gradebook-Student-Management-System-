@@ -1,0 +1,61 @@
+@* Used by both the subject page and the Assessments page. *@
+@inherits FormBase
+@inject SubjectService Subjects
+
+<Modal Title="@(Row is null ? "Add assessment component" : "Edit assessment component")" OnClose="OnClose">
+    <form class="form-grid" @onsubmit="Save" @onsubmit:preventDefault novalidate>
+        <Field Label="Subject" Id="a-subject" Error="@Error("SubjectId")" Wide="true">
+            <select id="a-subject" @bind="_subjectId" disabled="@(Row is not null || FixedSubjectId is not null)">
+                <option value="0">Choose...</option>
+                @foreach (var s in _subjects)
+                {
+                    <option value="@s.Id">@s.Code - @s.Name</option>
+                }
+            </select>
+        </Field>
+        <Field Label="Component name" Id="a-name" Error="@Error("Name")">
+            <input id="a-name" @bind="_name" />
+        </Field>
+        <Field Label="Type" Id="a-type" Error="@Error("Type")">
+            <select id="a-type" @bind="_type">
+                @foreach (var type in Enum.GetValues<ComponentType>())
+                {
+                    <option value="@type">@SubjectService.TypeName(type)</option>
+                }
+            </select>
+        </Field>
+        <Field Label="Maximum marks" Id="a-max" Error="@Error("MaxMarks")">
+            <input id="a-max" type="number" step="any" @bind="_maxMarks" />
+        </Field>
+        <Field Label="Weighting (%)" Id="a-weight" Error="@Error("Weighting")">
+            <input id="a-weight" type="number" step="any" @bind="_weighting" />
+        </Field>
+        <FormFooter Failure="Failure" Busy="Busy" OnClose="OnClose" />
+    </form>
+</Modal>
+
+@code {
+    [Parameter] public ComponentRow? Row { get; set; }
+    [Parameter] public int? FixedSubjectId { get; set; }
+
+    private List<SubjectRow> _subjects = [];
+    private int _subjectId;
+    private string? _name;
+    private ComponentType _type;
+    private decimal? _maxMarks = 100;
+    private decimal? _weighting;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _subjectId = Row?.SubjectId ?? FixedSubjectId ?? 0;
+        if (Row is not null)
+            (_name, _type, _maxMarks, _weighting) = (Row.Name, Row.Type, Row.MaxMarks, Row.Weighting);
+        _subjects = await Subjects.AllAsync();
+    }
+
+    // An empty box is sent as 0, which the service rejects with a clear message.
+    private Task Save() => SubmitAsync(
+        async () => await Subjects.SaveComponentAsync(
+            new(Row?.Id ?? 0, _subjectId, _name, _type, _maxMarks ?? 0, _weighting ?? 0)),
+        "Assessment component saved.");
+}

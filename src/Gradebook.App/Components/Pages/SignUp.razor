@@ -1,0 +1,57 @@
+@page "/signup"
+@layout AuthLayout
+@attribute [PublicPage]
+@inject AuthService Auth
+@inject NavigationManager Navigation
+
+<h1>Create your account</h1>
+<p>Set up a teacher account to manage your classes.</p>
+
+<form @onsubmit="Submit" @onsubmit:preventDefault>
+    <AuthAlert Error="_error" />
+    <Field Label="Full name" Id="name" Error="@Error("FullName")">
+        <input id="name" @bind="_name" @bind:event="oninput" />
+    </Field>
+    <Field Label="Email address" Id="email" Error="@Error("Email")">
+        <input id="email" type="email" @bind="_email" @bind:event="oninput" />
+    </Field>
+    <Field Label="Local recovery code" Id="code" Error="@Error("RecoveryCode")"
+           Hint="Choose at least 8 characters and keep the code for password recovery.">
+        <input id="code" type="password" @bind="_code" @bind:event="oninput" autocomplete="off" maxlength="128" />
+    </Field>
+    <Field Label="Password / PIN" Id="password" Error="@Error("Password")">
+        <input id="password" type="password" @bind="_password" @bind:event="oninput" autocomplete="off" maxlength="128" />
+        <StrengthBar Value="@_password" />
+    </Field>
+    <Field Label="Confirm password / PIN" Id="confirm" Error="@Error("Confirm")">
+        <input id="confirm" type="password" @bind="_confirm" @bind:event="oninput" autocomplete="off" maxlength="128" />
+    </Field>
+    <button type="submit" class="btn primary block" disabled="@_busy">Create account</button>
+    <a class="btn block" href="login">Back to log in</a>
+</form>
+
+@code {
+    private string? _name, _email, _code, _password, _confirm;
+    private bool _busy;
+    private UserException? _error;
+
+    private string? Error(string field) => _error?.Errors.GetValueOrDefault(field);
+
+    private async Task Submit()
+    {
+        _busy = true;
+        try
+        {
+            var username = await Auth.SignUpAsync(_name, _email, _code, _password, _confirm);
+            Navigation.NavigateTo("login?created=" + Uri.EscapeDataString(username));
+        }
+        catch (UserException e)
+        {
+            _error = e;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

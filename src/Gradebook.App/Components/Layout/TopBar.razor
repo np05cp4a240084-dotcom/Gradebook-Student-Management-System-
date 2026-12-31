@@ -1,0 +1,140 @@
+@implements IDisposable
+@inject AppSession Session
+@inject NavigationManager Navigation
+@inject SubjectService Subjects
+@inject Toaster Toaster
+@inject IAppEnvironment Environment
+@inject IJSRuntime JS
+
+<header class="topbar">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+        <span>Workspace</span> <span aria-hidden="true">&gt;</span> <strong aria-current="page">@Section</strong>
+    </nav>
+
+    <label class="search top-search">
+        <Icon Name="search" Size="16" />
+        <span class="sr-only">Search students</span>
+        <input type="search" placeholder="Search students..." @bind="_search" @bind:event="oninput" @onkeydown="SearchKey" />
+    </label>
+
+    <div class="menu-anchor">
+        <button type="button" class="icon-button" aria-label="Notifications" aria-expanded="@(_open == "bell" ? "true" : "false")"
+                @onclick='() => Toggle("bell")'>
+            <Icon Name="bell" />
+            @if (_incomplete.Count > 0)
+            {
+                <span class="bell-dot"></span>
+            }
+        </button>
+        @if (_open == "bell")
+        {
+            <div class="menu wide">
+                <strong>Incomplete weightings</strong>
+                @if (_incomplete.Count == 0)
+                {
+                    <p>Nothing needs your attention.</p>
+                }
+                @foreach (var subject in _incomplete)
+                {
+                    <a href="subjects/@subject.Id" @onclick="Close">
+                        @subject.Code @subject.Name
+                        <small>@SubjectService.Number(100 - subject.TotalWeighting)% missing</small>
+                    </a>
+                }
+            </div>
+        }
+    </div>
+
+    <button type="button" class="icon-button" @onclick="ToggleTheme"
+            aria-label="@(Environment.Theme == "dark" ? "Use light theme" : "Use dark theme")">
+        <Icon Name="@(Environment.Theme == "dark" ? "sun" : "moon")" />
+    </button>
+    <span class="divider"></span>
+
+    <div class="menu-anchor">
+        <button type="button" class="avatar-button" aria-label="Account menu" aria-expanded="@(_open == "user" ? "true" : "false")"
+                @onclick='() => Toggle("user")'>
+            <Avatar Name="@Session.FullName" />
+            <Icon Name="chevron-down" Size="14" />
+        </button>
+        @if (_open == "user")
+        {
+            <div class="menu">
+                <a href="change-password" @onclick="Close"><Icon Name="key-round" Size="16" /> Change password</a>
+                <button type="button" @onclick="Session.Lock"><Icon Name="lock" Size="16" /> Lock application</button>
+                <button type="button" @onclick="Session.SignOut"><Icon Name="log-out" Size="16" /> Log out</button>
+            </div>
+        }
+    </div>
+</header>
+
+@if (_open is not null)
+{
+    <div class="menu-backdrop" @onclick="Close"></div>
+}
+
+@code {
+    private string? _search;
+    private string? _open;
+    private List<SubjectRow> _incomplete = [];
+
+    private string Section => Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '/')[0] switch
+    {
+        "" => "Dashboard",
+        "students" => "Students",
+        "programmes" => "Programmes & Classes",
+        "subjects" => "Subjects",
+        "assessments" => "Assessments",
+        "marks" => "Marks Entry",
+        "records" => "Academic Records",
+        "analysis" => "Performance Analysis",
+        "reports" => "Reports & Export",
+        "grading" => "Grading Scheme",
+        "settings" => "Settings",
+        _ => "Workspace"
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        Navigation.LocationChanged += LocationChanged;
+        Toaster.DataSaved += Reload;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync() =>
+        _incomplete = (await Subjects.AllAsync()).Where(s => s.TotalWeighting != 100).ToList();
+
+    private void Reload() => InvokeAsync(async () =>
+    {
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    private void LocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        _open = null;
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void Toggle(string menu) => _open = _open == menu ? null : menu;
+    private void Close() => _open = null;
+
+    private void SearchKey(KeyboardEventArgs e)
+    {
+        if (e.Key != "Enter") return;
+        Navigation.NavigateTo("students?search=" + Uri.EscapeDataString(_search?.Trim() ?? ""));
+        _search = "";
+    }
+
+    private async Task ToggleTheme()
+    {
+        Environment.Theme = Environment.Theme == "dark" ? "light" : "dark";
+        await JS.InvokeVoidAsync("gradebook.setTheme", Environment.Theme);
+    }
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= LocationChanged;
+        Toaster.DataSaved -= Reload;
+    }
+}

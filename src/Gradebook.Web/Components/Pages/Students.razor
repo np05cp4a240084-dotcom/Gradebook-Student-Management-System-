@@ -1,0 +1,167 @@
+@page "/students"
+@inject StudentService StudentData
+@inject ProgrammeService ProgrammeData
+@inject NavigationManager Navigation
+@inject Toaster Toaster
+
+<PageHeading Title="Students" Description="Register students and manage their academic profiles." />
+
+<DirectoryCard Title="Students directory" Description="Manage and review students in your workspace."
+               AddText="Add student" OnAdd="() => _formId = 0">
+    <div class="filters">
+        <SearchBox Placeholder="Search students by name, ID or programme" Value="@_search"
+                   ValueChanged="v => { _search = v; return Refilter(); }" />
+        <select aria-label="Programme" @bind="_programmeId" @bind:after="Refilter">
+            <option value="">All programmes</option>
+            @foreach (var p in _tree)
+            {
+                <option value="@p.Id">@p.Name</option>
+            }
+        </select>
+        <select aria-label="Semester" @bind="_semester" @bind:after="Refilter">
+            <option value="">All semesters</option>
+            @foreach (var number in _semesterNumbers)
+            {
+                <option value="@number">Semester @number</option>
+            }
+        </select>
+        <select aria-label="Status" @bind="_active" @bind:after="Refilter">
+            <option value="">All statuses</option>
+            <option value="true">Active</option>
+            <option value="false">Inactive</option>
+        </select>
+        <button type="button" class="btn" @onclick="Clear">Clear filters</button>
+    </div>
+
+    <div class="table-scroll">
+        <table class="compact">
+            <thead>
+            <tr>
+                <th>Student ID</th><th>Student</th><th>Gender</th><th>Email</th><th>Contact number</th>
+                <th>Programme</th><th>Semester</th><th>Status</th><th>Actions</th>
+            </tr>
+            </thead>
+            <tbody>
+            @foreach (var s in _page.Items)
+            {
+                <tr @key="s.Id">
+                    <td>@s.StudentNumber</td>
+                    <td>
+                        <span class="person">
+                            <Avatar Name="@s.FullName" Photo="s.Photo" ContentType="@s.PhotoContentType" />
+                            <strong>@s.FullName</strong>
+                        </span>
+                    </td>
+                    <td>@s.Gender</td>
+                    <td><span class="ellipsis" title="@s.Email">@s.Email</span></td>
+                    <td class="nowrap">@(s.Phone == "" ? "–" : s.Phone)</td>
+                    <td title="@s.ProgrammeName">@s.ProgrammeCode</td>
+                    <td>@s.SemesterNumber</td>
+                    <td><span class="badge @(s.IsActive ? "success" : "muted")">@(s.IsActive ? "Active" : "Inactive")</span></td>
+                    <td>
+                        <div class="actions">
+                            <a class="btn small" href="students/@s.Id" aria-label="View @s.FullName">View</a>
+                            <button type="button" class="btn small" aria-label="Edit @s.FullName" @onclick="() => _formId = s.Id">Edit</button>
+                            <button type="button" class="btn small" aria-label="@(s.IsActive ? "Deactivate" : "Activate") @s.FullName"
+                                    @onclick="() => Toggle(s)">@(s.IsActive ? "Deactivate" : "Activate")</button>
+                            <button type="button" class="btn small danger-text" aria-label="Delete @s.FullName" @onclick="() => _delete = s">Delete</button>
+                        </div>
+                    </td>
+                </tr>
+            }
+            @if (_loaded && _page.Total == 0)
+            {
+                <EmptyRow Columns="9" Message="No students found. Add one, or change the filters." />
+            }
+            </tbody>
+        </table>
+    </div>
+
+    <Pager Total="_page.Total" Page="_page.Page" PageSize="_pageSize"
+           PageChanged="p => { _pageNumber = p; return Load(); }"
+           PageSizeChanged="n => { _pageSize = n; return Refilter(); }" />
+</DirectoryCard>
+
+@if (_formId is { } id)
+{
+    <StudentForm StudentId="id" OnSaved="Saved" OnClose="() => _formId = null" />
+}
+@if (_delete is { } target)
+{
+    <ConfirmDialog Title="Delete student"
+                   Message="@($"Permanently delete {target.FullName} ({target.StudentNumber})? This cannot be undone.")"
+                   Action="() => Delete(target)" OnClose="() => _delete = null" />
+}
+
+@code {
+    /// <summary>Set by the search box in the top bar.</summary>
+    [SupplyParameterFromQuery(Name = "search")] private string? SearchQuery { get; set; }
+
+    private Paged<StudentRow> _page = new([], 0, 1, 10);
+    private List<Programme> _tree = [];
+    private List<int> _semesterNumbers = [];
+    private string? _search, _lastQuery;
+    private int? _programmeId, _semester, _formId;
+    private string _active = "";
+    private int _pageNumber = 1, _pageSize = 10;
+    private bool _loaded;
+    private StudentRow? _delete;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!_loaded)
+        {
+            _tree = await ProgrammeData.GetTreeAsync();
+            _semesterNumbers = _tree.SelectMany(p => p.Semesters).Select(s => s.Number).Distinct().Order().ToList();
+        }
+        if (!_loaded || SearchQuery != _lastQuery)
+        {
+            _search = _lastQuery = SearchQuery;
+            await Refilter();
+        }
+        _loaded = true;
+    }
+
+    private Task Refilter()
+    {
+        _pageNumber = 1;
+        return Load();
+    }
+
+    private async Task Load()
+    {
+        _page = await StudentData.ListAsync(new(_search, _programmeId, _semester,
+            bool.TryParse(_active, out var active) ? active : null, _pageNumber, _pageSize));
+        _pageNumber = _page.Page;
+    }
+
+    private Task Clear()
+    {
+        (_search, _programmeId, _semester, _active) = (null, null, null, "");
+        return Refilter();
+    }
+
+    private async Task Saved()
+    {
+        _formId = null;
+        await Load();
+    }
+
+    private async Task Toggle(StudentRow student)
+    {
+        try
+        {
+            await StudentData.SetActiveAsync(student.Id, !student.IsActive);
+            Toaster.Success($"{student.FullName} {(student.IsActive ? "deactivated" : "activated")}.");
+        }
+        catch (UserException) { /* Already deleted: reloading shows the current list. */ }
+        await Load();
+    }
+
+    private async Task Delete(StudentRow student)
+    {
+        await StudentData.DeleteAsync(student.Id);
+        Toaster.Success("Student deleted.");
+        await Load();
+    }
+}

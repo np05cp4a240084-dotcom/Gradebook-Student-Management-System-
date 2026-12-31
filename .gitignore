@@ -1,0 +1,23 @@
+# Build output
+bin/
+obj/
+artifacts/
+TestResults/
+
+# IDE files
+.idea/
+.vs/
+.vscode/
+*.user
+*.suo
+
+# macOS
+.DS_Store
+
+# Local data and private screenshots
+*.db
+*.db-shm
+*.db-wal
+docs/ui-samples/
+ui-samples/
+ui-samples.zip

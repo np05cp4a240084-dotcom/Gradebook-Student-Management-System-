@@ -1,0 +1,27 @@
+@inherits LayoutComponentBase
+
+<div class="shell">
+    <Sidebar />
+    <div class="main-column">
+        <TopBar />
+        <main class="content">
+            @* Last safety net: an unexpected error shows a message instead of closing the app. *@
+            <ErrorBoundary @ref="_boundary">
+                <ChildContent>@Body</ChildContent>
+                <ErrorContent>
+                    <section class="card message-card" role="alert">
+                        <h2>Something went wrong</h2>
+                        <p>Your saved data is safe. Try again, or choose another page from the menu.</p>
+                        <button type="button" class="btn primary" @onclick="() => _boundary?.Recover()">Try again</button>
+                    </section>
+                </ErrorContent>
+            </ErrorBoundary>
+        </main>
+    </div>
+</div>
+
+@code {
+    private ErrorBoundary? _boundary;
+
+    protected override void OnParametersSet() => _boundary?.Recover();
+}

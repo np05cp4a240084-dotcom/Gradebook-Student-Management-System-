@@ -1,0 +1,42 @@
+@inject AppSession Session
+@inject AuthService Auth
+
+<main class="auth-page">
+    <div class="auth-card lock-card">
+        <Avatar Name="@Session.FullName" Class="large" />
+        <strong>@Session.FullName</strong>
+        <h1>Application locked</h1>
+        <form @onsubmit="Unlock" @onsubmit:preventDefault>
+            <AuthAlert Error="_error" />
+            <Field Label="Password / PIN" Id="unlock-password">
+                <PasswordInput Id="unlock-password" @bind-Value="_password" />
+            </Field>
+            <button type="submit" class="btn primary block" disabled="@_busy">Unlock</button>
+            <button type="button" class="btn block" @onclick="Session.SignOut">Log out</button>
+        </form>
+    </div>
+</main>
+
+@code {
+    private string? _password;
+    private bool _busy;
+    private UserException? _error;
+
+    private async Task Unlock()
+    {
+        _busy = true;
+        try
+        {
+            await Auth.UnlockAsync(_password);
+        }
+        catch (UserException e)
+        {
+            _error = e;
+            _password = "";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

@@ -1,0 +1,21 @@
+<div class="field @(Wide ? "span-2" : "") @(Error is null ? "" : "invalid")">
+    <label for="@Id">@Label</label>
+    @ChildContent
+    @if (Hint is not null)
+    {
+        <small class="hint">@Hint</small>
+    }
+    @if (Error is not null)
+    {
+        <small class="error" role="alert">@Error</small>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public string? Hint { get; set; }
+    [Parameter] public bool Wide { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

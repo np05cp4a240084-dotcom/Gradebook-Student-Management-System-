@@ -1,0 +1,61 @@
+@page "/assessments"
+@inject SubjectService Subjects
+
+<PageHeading Title="Assessments" Description="Review the assessment components of all your subjects." />
+
+<DirectoryCard Title="Assessments directory" Description="Manage and review assessment components in your workspace."
+               AddText="Add component" OnAdd="() => _adding = true">
+    <div class="filters">
+        <SearchBox Placeholder="Search by component, subject or type" Value="@_search"
+                   ValueChanged="v => { _search = v; return Refilter(); }" />
+        <select aria-label="Subject" @bind="_subjectId" @bind:after="Refilter">
+            <option value="">All subjects</option>
+            @foreach (var s in _subjects)
+            {
+                <option value="@s.Id">@s.Code - @s.Name</option>
+            }
+        </select>
+        <button type="button" class="btn" @onclick="Clear">Clear filters</button>
+    </div>
+
+    @if (_subjects.FirstOrDefault(s => s.Id == _subjectId) is { } chosen)
+    {
+        <div class="weighting-summary"><strong>@chosen.Code total weighting</strong> <WeightingBar Total="chosen.TotalWeighting" /></div>
+    }
+
+    <ComponentTable Rows="_page.Items" ShowSubject="true" SubjectId="_subjectId" @bind-Adding="_adding" OnChanged="Load" />
+
+    <Pager Total="_page.Total" Page="_page.Page" PageSize="_pageSize"
+           PageChanged="p => { _pageNumber = p; return Load(); }"
+           PageSizeChanged="n => { _pageSize = n; return Refilter(); }" />
+</DirectoryCard>
+
+@code {
+    private Paged<ComponentRow> _page = new([], 0, 1, 10);
+    private List<SubjectRow> _subjects = [];
+    private string? _search;
+    private int? _subjectId;
+    private int _pageNumber = 1, _pageSize = 10;
+    private bool _adding;
+
+    protected override Task OnInitializedAsync() => Load();
+
+    private async Task Load()
+    {
+        _subjects = await Subjects.AllAsync();
+        _page = await Subjects.ListComponentsAsync(_search, _subjectId, _pageNumber, _pageSize);
+        _pageNumber = _page.Page;
+    }
+
+    private Task Refilter()
+    {
+        _pageNumber = 1;
+        return Load();
+    }
+
+    private Task Clear()
+    {
+        (_search, _subjectId) = (null, null);
+        return Refilter();
+    }
+}

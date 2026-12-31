@@ -1,7 +1,62 @@
-@using Microsoft.AspNetCore.Components.Routing
+@* The ONE central place that decides whether a page may be shown. *@
+@implements IDisposable
+@inject AppSession Session
+@inject IAppEnvironment Environment
+@inject IJSRuntime JS
+@inject Toaster Toaster
 
 <Router AppAssembly="@typeof(Routes).Assembly">
     <Found Context="routeData">
-        <RouteView RouteData="routeData" />
+        @if (IsPublic(routeData.PageType))
+        {
+            if (Session.IsSignedIn)
+            {
+                <Redirect Href="/" />
+            }
+            else
+            {
+                <RouteView RouteData="routeData" />
+            }
+        }
+        else if (!Session.IsSignedIn)
+        {
+            <Redirect Href="/login" />
+        }
+        else if (Session.IsLocked)
+        {
+            @* The page is removed completely, and the address stays, so unlocking returns to it. *@
+            <LockScreen />
+        }
+        else
+        {
+            <RouteView RouteData="routeData" DefaultLayout="@typeof(MainLayout)" />
+        }
     </Found>
+    <NotFound>
+        <Redirect Href="/" />
+    </NotFound>
 </Router>
+
+<Toasts />
+
+@code {
+    private static bool IsPublic(Type page) => page.IsDefined(typeof(PublicPageAttribute), false);
+
+    protected override void OnInitialized() => Session.Changed += Refresh;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        Environment.Theme = await JS.InvokeAsync<string>("gradebook.getTheme");
+        await JS.InvokeVoidAsync("gradebook.setTheme", Environment.Theme);
+        StateHasChanged();
+    }
+
+    private void Refresh() => InvokeAsync(() =>
+    {
+        if (!Session.IsSignedIn || Session.IsLocked) Toaster.Clear();
+        StateHasChanged();
+    });
+
+    public void Dispose() => Session.Changed -= Refresh;
+}

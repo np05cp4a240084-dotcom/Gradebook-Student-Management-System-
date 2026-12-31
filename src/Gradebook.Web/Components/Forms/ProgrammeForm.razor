@@ -1,0 +1,37 @@
+@inherits FormBase
+@inject ProgrammeService Programmes
+
+<Modal Title="@(Row is null ? "Add programme" : "Edit programme")" OnClose="OnClose">
+    <form class="form-grid" @onsubmit="Save" @onsubmit:preventDefault novalidate>
+        <Field Label="Programme ID" Id="p-code" Error="@Error("Code")" Hint="A short code such as CS.">
+            <input id="p-code" @bind="_code" />
+        </Field>
+        <Field Label="Duration (years)" Id="p-years" Error="@Error("DurationYears")" Hint="Two semesters are made for each year.">
+            <input id="p-years" type="number" min="1" max="@ProgrammeService.MaxYears" @bind="_years" />
+        </Field>
+        <Field Label="Name" Id="p-name" Error="@Error("Name")" Wide="true">
+            <input id="p-name" @bind="_name" />
+        </Field>
+        <Field Label="Description" Id="p-description" Error="@Error("Description")" Wide="true">
+            <textarea id="p-description" rows="3" @bind="_description"></textarea>
+        </Field>
+        <FormFooter Failure="Failure" Busy="Busy" OnClose="OnClose" />
+    </form>
+</Modal>
+
+@code {
+    [Parameter] public ProgrammeRow? Row { get; set; }
+
+    private string? _code, _name, _description;
+    private int _years = 3;
+
+    protected override void OnInitialized()
+    {
+        if (Row is null) return;
+        (_code, _name, _description, _years) = (Row.Code, Row.Name, Row.Description, Row.DurationYears);
+    }
+
+    private Task Save() => SubmitAsync(
+        async () => await Programmes.SaveProgrammeAsync(new(Row?.Id ?? 0, _code, _name, _description, _years)),
+        "Programme saved.");
+}

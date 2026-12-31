@@ -1,0 +1,27 @@
+@* A window over a dimmed background. The browser's <dialog> keeps keyboard focus inside it. *@
+@inject IJSRuntime JS
+
+<dialog @ref="_dialog" class="modal @(Small ? "small" : "")" aria-labelledby="@_titleId">
+    <header>
+        <h2 id="@_titleId">@Title</h2>
+        <button type="button" class="icon-button dialog-close" aria-label="Close" @onclick="OnClose">
+            <Icon Name="x" />
+        </button>
+    </header>
+    <div class="modal-body">@ChildContent</div>
+</dialog>
+
+@code {
+    private ElementReference _dialog;
+    private readonly string _titleId = "dialog-" + Guid.NewGuid().ToString("N");
+
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public bool Small { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await JS.InvokeVoidAsync("gradebook.openDialog", _dialog);
+    }
+}

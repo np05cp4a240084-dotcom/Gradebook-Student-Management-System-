@@ -1,0 +1,13 @@
+<section class="card chart-card">
+    <header>
+        <h2>@Title</h2>
+        @Action
+    </header>
+    @ChildContent
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public RenderFragment? Action { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

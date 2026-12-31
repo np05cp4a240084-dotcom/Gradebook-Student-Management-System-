@@ -1,0 +1,180 @@
+@inherits FormBase
+@inject StudentService Students
+@inject ProgrammeService Programmes
+
+<Modal Title="@(StudentId == 0 ? "Add student" : "Edit student")" OnClose="OnClose">
+    @if (_input is null)
+    {
+        <p>Loading...</p>
+    }
+    else
+    {
+        <form class="form-grid" @onsubmit="Save" @onsubmit:preventDefault novalidate>
+            <div class="photo-field span-2">
+                <Avatar Name="@($"{_input.FirstName} {_input.LastName}")" Photo="_input.Photo"
+                        ContentType="@(_input.Photo is null ? null : StudentService.ImageType(_input.Photo))" Class="large" />
+                <div>
+                    <label for="photo" class="label">Profile picture</label>
+                    <InputFile id="photo" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" OnChange="PickPhoto" />
+                    <small class="hint">JPG, PNG or WebP, up to 2 MB.</small>
+                    @if (_input.Photo is not null)
+                    {
+                        <button type="button" class="link danger-text" @onclick="() => _input.Photo = null">Remove picture</button>
+                    }
+                    @if ((_photoError ?? Error("Photo")) is { } photoError)
+                    {
+                        <small class="error" role="alert">@photoError</small>
+                    }
+                </div>
+            </div>
+
+            <Field Label="Student ID" Id="s-number" Error="@Error("StudentNumber")">
+                <input id="s-number" @bind="_input.StudentNumber" />
+            </Field>
+            <Field Label="Gender" Id="s-gender" Error="@Error("Gender")">
+                <select id="s-gender" @bind="_input.Gender">
+                    <option value="">Choose...</option>
+                    @foreach (var gender in Enum.GetValues<Gender>())
+                    {
+                        <option value="@gender">@gender</option>
+                    }
+                </select>
+            </Field>
+            <Field Label="First name" Id="s-first" Error="@Error("FirstName")">
+                <input id="s-first" @bind="_input.FirstName" />
+            </Field>
+            <Field Label="Last name" Id="s-last" Error="@Error("LastName")">
+                <input id="s-last" @bind="_input.LastName" />
+            </Field>
+            <Field Label="Date of birth" Id="s-born" Error="@Error("DateOfBirth")">
+                <input id="s-born" type="date" @bind="_input.DateOfBirth" />
+            </Field>
+            <Field Label="Enrolled on" Id="s-enrolled" Error="@Error("EnrolledOn")">
+                <input id="s-enrolled" type="date" @bind="_input.EnrolledOn" />
+            </Field>
+            <Field Label="Email" Id="s-email" Error="@Error("Email")">
+                <input id="s-email" type="email" @bind="_input.Email" />
+            </Field>
+            <Field Label="Contact number" Id="s-phone" Error="@Error("Phone")">
+                <input id="s-phone" type="tel" @bind="_input.Phone" />
+            </Field>
+            <Field Label="Address" Id="s-address" Error="@Error("Address")" Wide="true">
+                <input id="s-address" @bind="_input.Address" />
+            </Field>
+            <Field Label="Guardian name" Id="s-guardian" Error="@Error("GuardianName")">
+                <input id="s-guardian" @bind="_input.GuardianName" />
+            </Field>
+            <Field Label="Guardian phone" Id="s-guardian-phone" Error="@Error("GuardianPhone")">
+                <input id="s-guardian-phone" type="tel" @bind="_input.GuardianPhone" />
+            </Field>
+
+            <Field Label="Programme" Id="s-programme">
+                <select id="s-programme" @bind="_programmeId" @bind:after="ProgrammeChanged">
+                    <option value="">Choose...</option>
+                    @foreach (var p in _tree)
+                    {
+                        <option value="@p.Id">@p.Code - @p.Name</option>
+                    }
+                </select>
+            </Field>
+            <Field Label="Semester" Id="s-semester" Error="@Error("SemesterId")">
+                <select id="s-semester" @bind="_input.SemesterId" @bind:after="() => _input.ClassId = null"
+                        disabled="@(_programmeId is null)">
+                    <option value="">Choose...</option>
+                    @foreach (var s in Semesters)
+                    {
+                        <option value="@s.Id">Semester @s.Number (@s.AcademicYear)</option>
+                    }
+                </select>
+            </Field>
+            <Field Label="Class (optional)" Id="s-class" Error="@Error("ClassId")">
+                <select id="s-class" @bind="_input.ClassId" disabled="@(_input.SemesterId is null)">
+                    <option value="">No class</option>
+                    @foreach (var c in Semesters.Where(s => s.Id == _input.SemesterId).SelectMany(s => s.Classes))
+                    {
+                        <option value="@c.Id">@c.Name</option>
+                    }
+                </select>
+            </Field>
+
+            @if (_tree.Count == 0)
+            {
+                <div class="alert span-2">Add a programme first on the Programmes &amp; Classes page.</div>
+            }
+            <FormFooter Failure="Failure" Busy="Busy" OnClose="OnClose" />
+        </form>
+    }
+</Modal>
+
+@code {
+    [Parameter] public int StudentId { get; set; }
+
+    private StudentInput? _input;
+    private List<Programme> _tree = [];
+    private int? _programmeId;
+    private string? _photoError;
+
+    private IEnumerable<Semester> Semesters => _tree.FirstOrDefault(p => p.Id == _programmeId)?.Semesters ?? [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _tree = await Programmes.GetTreeAsync();
+        var student = StudentId == 0 ? null : await Students.GetAsync(StudentId);
+        if (student is null)
+        {
+            _input = new()
+            {
+                StudentNumber = await Students.NextNumberAsync(),
+                EnrolledOn = DateOnly.FromDateTime(DateTime.Today)
+            };
+            return;
+        }
+
+        _programmeId = student.Semester!.ProgrammeId;
+        _input = new()
+        {
+            Id = student.Id,
+            StudentNumber = student.StudentNumber,
+            FirstName = student.FirstName,
+            LastName = student.LastName,
+            Gender = student.Gender,
+            DateOfBirth = student.DateOfBirth,
+            Email = student.Email,
+            Phone = student.Phone,
+            Address = student.Address,
+            GuardianName = student.GuardianName,
+            GuardianPhone = student.GuardianPhone,
+            EnrolledOn = student.EnrolledOn,
+            Photo = student.Photo,
+            SemesterId = student.SemesterId,
+            ClassId = student.ClassId
+        };
+    }
+
+    private void ProgrammeChanged()
+    {
+        _input!.SemesterId = null;
+        _input.ClassId = null;
+    }
+
+    private async Task PickPhoto(InputFileChangeEventArgs e)
+    {
+        _photoError = null;
+        if (e.File.Size > StudentService.MaxPhotoBytes)
+        {
+            _photoError = "The picture must be 2 MB or smaller.";
+            return;
+        }
+
+        using var memory = new MemoryStream();
+        await using (var stream = e.File.OpenReadStream(StudentService.MaxPhotoBytes))
+            await stream.CopyToAsync(memory);
+
+        var data = memory.ToArray();
+        if (StudentService.ImageType(data) is null) _photoError = "Choose a JPG, PNG or WebP image.";
+        else _input!.Photo = data;
+    }
+
+    private Task Save() => SubmitAsync(async () => await Students.SaveAsync(_input!),
+        StudentId == 0 ? "Student added." : "Student saved.");
+}

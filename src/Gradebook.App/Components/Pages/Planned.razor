@@ -1,0 +1,25 @@
+@page "/marks"
+@page "/records"
+@page "/analysis"
+@page "/reports"
+@page "/grading"
+@inject NavigationManager Navigation
+
+<PageHeading Title="@Title" Description="This part of Gradebook is not built yet." />
+
+<section class="card message-card">
+    <Icon Name="construction" Size="36" />
+    <h2>Planned for the next milestone</h2>
+    <p>Nothing is shown here until it works with real data.</p>
+</section>
+
+@code {
+    private string Title => Navigation.ToBaseRelativePath(Navigation.Uri).Split('?')[0] switch
+    {
+        "marks" => "Marks Entry",
+        "records" => "Academic Records",
+        "analysis" => "Performance Analysis",
+        "reports" => "Reports & Export",
+        _ => "Grading Scheme"
+    };
+}

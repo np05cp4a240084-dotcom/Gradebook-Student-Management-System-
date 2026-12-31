@@ -1,0 +1,18 @@
+<div class="weighting">
+    <div class="progress" role="progressbar" aria-label="Total weighting" aria-valuemin="0" aria-valuemax="100"
+         aria-valuenow="@SubjectService.Number(Total)">
+        <span style="width:@(SubjectService.Number(Math.Min(Total, 100)))%"></span>
+    </div>
+    @if (Total == 100)
+    {
+        <span class="badge success">Ready</span>
+    }
+    else
+    {
+        <span class="badge warning">Incomplete · @SubjectService.Number(100 - Total)% missing</span>
+    }
+</div>
+
+@code {
+    [Parameter] public decimal Total { get; set; }
+}

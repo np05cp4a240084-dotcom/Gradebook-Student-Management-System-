@@ -1,0 +1,14 @@
+<section class="card stat">
+    <span class="stat-icon @Colour"><Icon Name="@Icon" /></span>
+    <span class="stat-label">@Label</span>
+    <strong class="stat-value">@Value</strong>
+    <small>@Note</small>
+</section>
+
+@code {
+    [Parameter] public string Colour { get; set; } = "blue";
+    [Parameter] public string Icon { get; set; } = "users";
+    [Parameter] public string Label { get; set; } = "";
+    [Parameter] public string Value { get; set; } = "";
+    [Parameter] public string Note { get; set; } = "";
+}

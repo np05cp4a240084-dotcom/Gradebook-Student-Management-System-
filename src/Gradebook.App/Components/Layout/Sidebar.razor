@@ -1,0 +1,62 @@
+@inject AppSession Session
+
+<aside class="sidebar">
+    <div class="sidebar-brand">
+        <span class="logo-tile small"><Icon Name="graduation-cap" Size="20" /></span>
+        <span>
+            <span class="brand-name">Gradebook<span class="dot">.</span></span>
+            <span class="brand-sub">Academic workspace</span>
+        </span>
+    </div>
+
+    <nav aria-label="Main menu">
+        @foreach (var group in Menu)
+        {
+            <p class="nav-heading">@group.Heading</p>
+            @foreach (var item in group.Items)
+            {
+                <NavLink class="nav-item" href="@item.Href"
+                         Match="@(item.Href == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)">
+                    <Icon Name="@item.Icon" /> <span>@item.Text</span>
+                </NavLink>
+            }
+        }
+    </nav>
+
+    <div class="sidebar-bottom">
+        <button type="button" class="nav-item" @onclick="Session.Lock"><Icon Name="lock" /> <span>Lock application</span></button>
+        <button type="button" class="nav-item" @onclick="Session.SignOut"><Icon Name="log-out" /> <span>Log out</span></button>
+    </div>
+    <div class="sidebar-user">
+        <Avatar Name="@Session.FullName" />
+        <span>
+            <strong>@Session.FullName</strong>
+            <small>Teacher · v1.0</small>
+        </span>
+    </div>
+</aside>
+
+@code {
+    private record Item(string Text, string Href, string Icon);
+
+    private static readonly (string Heading, Item[] Items)[] Menu =
+    [
+        ("Overview", [new("Dashboard", "", "layout-grid")]),
+        ("Academic management",
+        [
+            new("Students", "students", "users"),
+            new("Programmes & Classes", "programmes", "layers"),
+            new("Subjects", "subjects", "book-open"),
+            new("Assessments", "assessments", "clipboard-check"),
+            new("Marks Entry", "marks", "pencil"),
+            new("Academic Records", "records", "folder")
+        ]),
+        ("Insights & tools",
+        [
+            new("Performance Analysis", "analysis", "trending-up"),
+            new("Reports & Export", "reports", "file-text"),
+            new("Grading Scheme", "grading", "scale"),
+            new("Settings", "settings", "settings")
+        ])
+    ];
+}

@@ -1,0 +1,19 @@
+@* Read-only "View" window. *@
+<Modal Title="@Title" Small="true" OnClose="OnClose">
+    <dl class="details">
+        @foreach (var (label, value) in Items)
+        {
+            <dt>@label</dt>
+            <dd>@(string.IsNullOrWhiteSpace(value) ? "–" : value)</dd>
+        }
+    </dl>
+    <footer>
+        <button type="button" class="btn" @onclick="OnClose">Close</button>
+    </footer>
+</Modal>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<(string, string)> Items { get; set; } = [];
+    [Parameter] public EventCallback OnClose { get; set; }
+}

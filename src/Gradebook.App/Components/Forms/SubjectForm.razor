@@ -1,0 +1,60 @@
+@inherits FormBase
+@inject SubjectService Subjects
+@inject ProgrammeService Programmes
+
+<Modal Title="@(SubjectId == 0 ? "Add subject" : "Edit subject")" OnClose="OnClose">
+    <form class="form-grid" @onsubmit="Save" @onsubmit:preventDefault novalidate>
+        <Field Label="Subject code" Id="j-code" Error="@Error("Code")">
+            <input id="j-code" @bind="_code" />
+        </Field>
+        <Field Label="Credits" Id="j-credits" Error="@Error("Credits")">
+            <input id="j-credits" type="number" min="1" max="120" @bind="_credits" />
+        </Field>
+        <Field Label="Name" Id="j-name" Error="@Error("Name")" Wide="true">
+            <input id="j-name" @bind="_name" />
+        </Field>
+        <Field Label="Programme" Id="j-programme">
+            <select id="j-programme" @bind="_programmeId" @bind:after="() => _semesterId = null">
+                <option value="">Choose...</option>
+                @foreach (var p in _tree)
+                {
+                    <option value="@p.Id">@p.Code - @p.Name</option>
+                }
+            </select>
+        </Field>
+        <Field Label="Semester" Id="j-semester" Error="@Error("SemesterId")">
+            <select id="j-semester" @bind="_semesterId" disabled="@(_programmeId is null)">
+                <option value="">Choose...</option>
+                @foreach (var s in _tree.Where(p => p.Id == _programmeId).SelectMany(p => p.Semesters))
+                {
+                    <option value="@s.Id">Semester @s.Number</option>
+                }
+            </select>
+        </Field>
+        <Field Label="Description" Id="j-description" Error="@Error("Description")" Wide="true">
+            <textarea id="j-description" rows="3" @bind="_description"></textarea>
+        </Field>
+        <FormFooter Failure="Failure" Busy="Busy" OnClose="OnClose" />
+    </form>
+</Modal>
+
+@code {
+    [Parameter] public int SubjectId { get; set; }
+
+    private List<Programme> _tree = [];
+    private string? _code, _name, _description;
+    private int _credits = 15;
+    private int? _programmeId, _semesterId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _tree = await Programmes.GetTreeAsync();
+        if (SubjectId == 0 || await Subjects.GetAsync(SubjectId) is not { } s) return;
+        (_code, _name, _description, _credits) = (s.Code, s.Name, s.Description, s.Credits);
+        (_programmeId, _semesterId) = (s.Semester!.ProgrammeId, s.SemesterId);
+    }
+
+    private Task Save() => SubmitAsync(
+        async () => await Subjects.SaveAsync(new(SubjectId, _code, _name, _description, _credits, _semesterId)),
+        "Subject saved.");
+}

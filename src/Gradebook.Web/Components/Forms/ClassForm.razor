@@ -1,0 +1,48 @@
+@inherits FormBase
+@inject ProgrammeService Programmes
+
+<Modal Title="@(Row is null ? "Add class" : "Edit class")" OnClose="OnClose">
+    <form class="form-grid" @onsubmit="Save" @onsubmit:preventDefault novalidate>
+        <Field Label="Class name" Id="c-name" Error="@Error("Name")" Wide="true">
+            <input id="c-name" @bind="_name" />
+        </Field>
+        <Field Label="Programme" Id="c-programme">
+            <select id="c-programme" @bind="_programmeId" @bind:after="() => _semesterId = 0">
+                <option value="0">Choose...</option>
+                @foreach (var p in Tree)
+                {
+                    <option value="@p.Id">@p.Code - @p.Name</option>
+                }
+            </select>
+        </Field>
+        <Field Label="Semester" Id="c-semester" Error="@Error("SemesterId")">
+            <select id="c-semester" @bind="_semesterId" disabled="@(_programmeId == 0)">
+                <option value="0">Choose...</option>
+                @foreach (var s in Tree.Where(p => p.Id == _programmeId).SelectMany(p => p.Semesters))
+                {
+                    <option value="@s.Id">Semester @s.Number</option>
+                }
+            </select>
+        </Field>
+        <FormFooter Failure="Failure" Busy="Busy" OnClose="OnClose" />
+    </form>
+</Modal>
+
+@code {
+    [Parameter] public ClassRow? Row { get; set; }
+    [Parameter] public List<Programme> Tree { get; set; } = [];
+
+    private string? _name;
+    private int _programmeId;
+    private int _semesterId;
+
+    protected override void OnInitialized()
+    {
+        if (Row is null) return;
+        (_name, _programmeId, _semesterId) = (Row.Name, Row.ProgrammeId, Row.SemesterId);
+    }
+
+    private Task Save() => SubmitAsync(
+        async () => await Programmes.SaveClassAsync(new(Row?.Id ?? 0, _semesterId, _name)),
+        "Class saved.");
+}

@@ -1,0 +1,26 @@
+@page "/settings"
+@inject AppSession Session
+@inject IAppEnvironment Environment
+
+<PageHeading Title="Settings" Description="Your account and where your data is kept." />
+
+<SampleDataButton />
+
+<div class="two-columns">
+    <section class="card padded">
+        <h2>Account</h2>
+        <dl class="details">
+            <dt>Name</dt><dd>@Session.FullName</dd>
+            <dt>Username</dt><dd>@Session.Username</dd>
+        </dl>
+        <div class="actions">
+            <a class="btn" href="change-password">Change password</a>
+            <button type="button" class="btn" @onclick="Session.Lock">Lock application</button>
+        </div>
+    </section>
+    <section class="card padded">
+        <h2>Data storage</h2>
+        <p>Everything is saved on this computer in one SQLite file:</p>
+        <code class="path">@Environment.DatabasePath</code>
+    </section>
+</div>

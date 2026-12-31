@@ -1,0 +1,33 @@
+<span class="avatar @Class" aria-hidden="true">
+    @if (Photo is not null)
+    {
+        <img src="data:@ContentType;base64,@Convert.ToBase64String(Photo)" alt="" />
+    }
+    else
+    {
+        @Initials
+    }
+</span>
+
+@code {
+    [Parameter] public string Name { get; set; } = "";
+    [Parameter] public byte[]? Photo { get; set; }
+    [Parameter] public string? ContentType { get; set; }
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>First letters of the first and last word.</summary>
+    private string Initials
+    {
+        get
+        {
+            var words = Name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var letters = words.Length switch
+            {
+                0 => "?",
+                1 => words[0][..1],
+                _ => words[0][..1] + words[^1][..1]
+            };
+            return letters.ToUpperInvariant();
+        }
+    }
+}

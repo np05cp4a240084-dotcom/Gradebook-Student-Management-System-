@@ -1,0 +1,68 @@
+@page "/login"
+@layout AuthLayout
+@attribute [PublicPage]
+@inject AuthService Auth
+@inject AppSession Session
+
+<h1>Welcome back</h1>
+<p>Sign in to the Student Grade Management System.</p>
+
+@if (Created is not null)
+{
+    <div class="alert success" role="status">Account created. Your username is <strong>@Created</strong>.</div>
+}
+@if (Reset)
+{
+    <div class="alert success" role="status">Your password was reset. Log in with the new one.</div>
+}
+
+<form @onsubmit="Submit" @onsubmit:preventDefault>
+    <AuthAlert Error="_error" />
+    <Field Label="Username or email" Id="username">
+        <input id="username" @bind="_username" @bind:event="oninput" autocapitalize="off" autocorrect="off" spellcheck="false" />
+    </Field>
+    <Field Label="Password / PIN" Id="password">
+        <PasswordInput Id="password" @bind-Value="_password" />
+    </Field>
+    <label class="check">
+        <input type="checkbox" @bind="_remember" /> Remember username in this session
+    </label>
+    <button type="submit" class="btn primary block" disabled="@_busy">Log in</button>
+    <a class="btn block" href="recover">Forgot password / PIN?</a>
+</form>
+
+<div class="auth-footer">New to Gradebook? <a href="signup">Sign up</a></div>
+
+@code {
+    [SupplyParameterFromQuery] private string? Created { get; set; }
+    [SupplyParameterFromQuery] private bool Reset { get; set; }
+
+    private string? _username;
+    private string? _password;
+    private bool _remember;
+    private bool _busy;
+    private UserException? _error;
+
+    protected override void OnInitialized()
+    {
+        _username = Created ?? Session.RememberedUsername;
+        _remember = Session.RememberedUsername is not null;
+    }
+
+    private async Task Submit()
+    {
+        _busy = true;
+        try
+        {
+            await Auth.LoginAsync(_username, _password, _remember);
+        }
+        catch (UserException e)
+        {
+            _error = e;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

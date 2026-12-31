@@ -1,0 +1,12 @@
+<label class="search">
+    <Icon Name="search" Size="16" />
+    <span class="sr-only">@Placeholder</span>
+    <input type="search" placeholder="@Placeholder" value="@Value"
+           @oninput="e => ValueChanged.InvokeAsync(e.Value?.ToString())" />
+</label>
+
+@code {
+    [Parameter, EditorRequired] public string Placeholder { get; set; } = "";
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public EventCallback<string?> ValueChanged { get; set; }
+}

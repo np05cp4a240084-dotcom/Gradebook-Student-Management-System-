@@ -1,0 +1,53 @@
+@page "/recover"
+@layout AuthLayout
+@attribute [PublicPage]
+@inject AuthService Auth
+@inject NavigationManager Navigation
+
+<h1>Recover your account</h1>
+<p>Verify with a local recovery code. No email is sent.</p>
+
+<form @onsubmit="Submit" @onsubmit:preventDefault>
+    <AuthAlert Error="_error" />
+    <Field Label="Username or email" Id="username" Error="@Error("Username")">
+        <input id="username" @bind="_username" @bind:event="oninput" autocapitalize="off" autocorrect="off" spellcheck="false" />
+    </Field>
+    <Field Label="Local recovery code" Id="code" Error="@Error("RecoveryCode")">
+        <input id="code" type="password" @bind="_code" @bind:event="oninput" autocomplete="off" maxlength="128" />
+    </Field>
+    <Field Label="New password / PIN" Id="password" Error="@Error("Password")">
+        <input id="password" type="password" @bind="_password" @bind:event="oninput" autocomplete="off" maxlength="128" />
+        <StrengthBar Value="@_password" />
+    </Field>
+    <Field Label="Confirm password / PIN" Id="confirm" Error="@Error("Confirm")">
+        <input id="confirm" type="password" @bind="_confirm" @bind:event="oninput" autocomplete="off" maxlength="128" />
+    </Field>
+    <button type="submit" class="btn primary block" disabled="@_busy">Reset credential</button>
+    <a class="btn block" href="login">Back to log in</a>
+</form>
+
+@code {
+    private string? _username, _code, _password, _confirm;
+    private bool _busy;
+    private UserException? _error;
+
+    private string? Error(string field) => _error?.Errors.GetValueOrDefault(field);
+
+    private async Task Submit()
+    {
+        _busy = true;
+        try
+        {
+            await Auth.RecoverAsync(_username, _code, _password, _confirm);
+            Navigation.NavigateTo("login?reset=true");
+        }
+        catch (UserException e)
+        {
+            _error = e;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

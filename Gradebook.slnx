@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="src/Gradebook.App/Gradebook.App.csproj" />
+  <Project Path="src/Gradebook.Core/Gradebook.Core.csproj" />
+  <Project Path="src/Gradebook.Web/Gradebook.Web.csproj" />
+</Solution>
